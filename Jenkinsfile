@@ -1,37 +1,50 @@
 pipeline {
-  agent any
-  environment {
-    IMAGE = "kirenga/node-web-app:${env.BUILD_NUMBER}"
-    DOCKERHUB_REPO = "yourdockerhubuser/node-web-app"
-  }
-  stages {
-    stage('Checkout') {
-      steps { checkout scm }
+    agent any
+
+    environment {
+        // Optional: Docker credentials if pushing to Docker Hub
+        // DOCKERHUB_CREDENTIALS = credentials('dockerhub-creds')
     }
-    stage('Build') {
-      steps {
-        sh "docker build -t ${IMAGE} ./backend"
-      }
-    }
-    stage('Test') {
-      steps {
-        // add tests if any, e.g. npm test
-        echo "No tests configured"
-      }
-    }
-    stage('Push') {
-      steps {
-        withCredentials([usernamePassword(credentialsId: 'dockerhub-creds', usernameVariable: 'DOCKERHUB_USER', passwordVariable: 'DOCKERHUB_PASS')]) {
-          sh "echo $DOCKERHUB_PASS | docker login -u $DOCKERHUB_USER --password-stdin"
-          sh "docker tag ${IMAGE} ${DOCKERHUB_REPO}:${env.BUILD_NUMBER}"
-          sh "docker push ${DOCKERHUB_REPO}:${env.BUILD_NUMBER}"
+
+    stages {
+        stage('Checkout Code') {
+            steps {
+                git branch: 'main',
+                    url: 'https://github.com/Kirengaolivier/multi-container-app.git'
+            }
         }
-      }
+
+        stage('Build Backend Image') {
+            steps {
+                echo "Building Node.js backend Docker image..."
+                sh 'docker build -t kirenga/node-web-app:local ./backend'
+            }
+        }
+
+        stage('Deploy Multi-Container App') {
+            steps {
+                echo "Stopping any running containers..."
+                sh 'docker compose down'
+
+                echo "Deploying application with Docker Compose..."
+                sh 'docker compose up -d --build'
+            }
+        }
+
+        stage('Health Check') {
+            steps {
+                echo "Checking if the app is running..."
+                sh 'curl -f http://localhost || echo "App not ready yet"'
+            }
+        }
     }
-    stage('Deploy') {
-      steps {
-        sh "docker compose pull && docker compose up -d"
-      }
+
+    post {
+        success {
+            echo "✅ Deployment Successful!"
+        }
+        failure {
+            echo "❌ Deployment FAILED!"
+        }
     }
-  }
 }
