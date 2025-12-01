@@ -27,4 +27,4 @@ jobs:
         with:
           context: ./backend
           push: true
-          tags: kirengaolivier/node-web-app:v3
+          tags: kirengaolivier/node-web-app:v2
